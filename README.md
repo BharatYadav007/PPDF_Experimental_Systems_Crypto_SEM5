@@ -31,7 +31,13 @@ The original publication proposes a four-stage conceptual framework. This reposi
 - `benchmarks/ppdf_benchmark.py` is the supplied standalone exploratory benchmark, preserved unchanged; see [its run instructions](benchmarks/README.md).
 - `outputs/ppdf_results.csv` preserves its 180 supplied trials: 3 sizes x 3 modes x 20 repetitions.
 
-The manuscript describes the standalone exploratory script, not the `ppdf_eval` package below. Its corpus, timing boundaries, storage definition, exposure metric, and CSV schema differ. Keep its results separate from `outputs/pilot/`, `outputs/smoke_updated/`, and future `outputs/study/` results. The package's planned full study remains pending; the supplied exploratory measurements do not complete it.
+The manuscript describes the standalone exploratory script. The `ppdf_eval` package below supports additional research workflows with its own corpus, timing, storage and exposure definitions. Keep the supplied exploratory results separate from package runs under `outputs/study/` and `outputs/custom/`.
+
+## Extended research workflow
+
+The program now supports imported labeled JSONL data, configurable synthetic workloads, multiple seeds, shuffled trial order, isolated process memory measurements, exact retrieved-ID verification, environment/source provenance, confidence intervals, signed case-bound release and custody receipts. Optional Paillier analysis provides encrypted amount sums and trusted-assisted K-means, checked against plaintext controls.
+
+See [implemented features and runnable examples](IMPLEMENTATION.md) for the workflow, dataset schema, experiment outputs and encrypted-analysis trust model.
 
 ## Systems implemented
 
@@ -45,30 +51,33 @@ The HMAC-based index is a **functional approximation**, not a proven SSE constru
 
 **Do not use with real sensitive forensic records or for court evidence.** The examples are entirely synthetic.
 
-## Official planned evaluation — results pending
+## Package evaluation protocol
 
 **Benchmark plan:** Plaintext vs. full-corpus encryption vs. staged PPDF **• 1k / 5k / 10k records • 20 measured runs per setting.**
 
-**Metrics:** execution time, peak RAM, ciphertext/plaintext byte ratio, precision/recall, and number of unrelated sensitive records exposed. **Full 20-run `ppdf_eval` study results are pending.** The separate supplied exploratory study has 180 trials but no RAM fields.
+**Metrics:** execution time, process high-water RSS, sampled RSS, ciphertext/plaintext byte ratio, precision/recall, selectivity, throughput and unrelated sensitive records exposed. The separate supplied exploratory study retains its original metric definitions.
 
 This means **9 experimental conditions** (3 systems × 3 dataset sizes) and **180 measured trials** (9 × 20), plus configurable warm-ups. All three systems use the same synthetic records, OR/AND query terms and ground-truth labels. A three-run verification pilot is provided under `outputs/pilot/`, and a separate one-run RAM-metric smoke test under `outputs/smoke_updated/`; **neither is the planned 20-run study**.
 
-See `BENCHMARK_PLAN.md` for the exact metric definitions, a publication-ready pending-results matrix, and the evaluation protocol.
+See `BENCHMARK_PLAN.md` for metric definitions, run status and the evaluation protocol.
 
 ## Quick start
 
-From the root of your `PPDF_Experimental_Systems_Crypto_SEM5` repository:
+From the root of your `PPDF_Experimental_Systems_Crypto_SEM5` repository, activate the existing virtual environment in PowerShell and install from the single dependency file:
 
-```bash
+```powershell
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python -m pytest -q
-python -m ppdf_eval --sizes 1000 --repeats 3 --warmups 1 --out outputs/pilot
+python -m ppdf_eval --sizes 1000 --repeats 3 --warmups 1 --out outputs/custom/new_pilot
 ```
+
+If creating an environment on another machine, use `python -m venv .venv` first. The project uses standard Python/pip commands and does not require a project-specific package-manager configuration.
 
 Run the proposed study configuration (20 measured runs, 1k, 5k, 10k records):
 
 ```bash
-python -m ppdf_eval --sizes 1000 5000 10000 --repeats 20 --warmups 1 --seed 2026 --out outputs/study
+python -m ppdf_eval --sizes 1000 5000 10000 --repeats 20 --warmups 1 --seed 2026 --out outputs/study/new_baseline
 ```
 
 Generate a deterministic JSONL example dataset:
@@ -87,25 +96,29 @@ python -m ppdf_eval --sizes 1000 --repeats 3 --or-keywords invoice,transfer,refu
 
 - `raw_runs.csv`: one row per system/size/repetition; stage-level times in **milliseconds**; dataset fingerprint, storage and retrieval metrics.
 - `summary.csv`: descriptive medians (including peak sampled RSS) and interquartile range (IQR when 4+ runs); not a statistical hypothesis test.
-- `manifest.json`: environment, seed, queries, repetitions, threat-model and implementation notes.
+- `manifest.json`: exact dependency versions, source and output hashes, environment, seeds, queries, trial order and completion status.
+- `retrievals.jsonl`: exact matched IDs and fingerprints per trial, verified across systems and repetitions.
+- `across_seeds.csv`: separate summaries over independent corpus medians.
+- `analyses.jsonl` and `custody_receipts.jsonl`: optional encrypted-analysis results and signed custody evidence.
 
-## Optional Paillier homomorphic-sum demonstration
+## Optional Paillier encrypted analysis
 
 ```bash
-python -m pip install phe
+python -m pip install -r requirements.txt
 python -m ppdf_eval.he_demo --values 100 200 300 400
+python -m ppdf_eval --sizes 20 --repeats 1 --warmups 0 --homomorphic-sum --he-clusters 2 --signed-release --out outputs/custom/encrypted_analysis
 ```
 
-This uses the external `python-paillier` package and performs **genuine encrypted addition**. It is **not integrated into the core 3-system timing comparison**, which contains AES-GCM and HMAC-index work only. K-means and general encrypted-text computation are not implemented. If `phe` is unavailable, the core experiments still run.
+Encrypted analysis is opt-in. Paillier adds encrypted numerical amounts; trusted-assisted K-means evaluates encrypted distances and cluster sums, with a private authority handling comparisons and centroid decryption. The default baseline remains AES-GCM/HMAC only. See `IMPLEMENTATION.md` for feature definitions, leakage and authority visibility. The code does not claim fully homomorphic comparisons or general encrypted-text computation.
 
 ## What is (and is not) measured
 
-- **Performance:** measured per-stage elapsed times, tracked Python allocations (`peak_python_allocations_mb`), and **sampled peak process RAM** (`sampled_peak_rss_mb`) at stage boundaries using `psutil`. Sampled RSS includes the preloaded input and may miss brief between-stage peaks; it is not an exact process-isolated high-water mark.
+- **Performance:** named stage times, tracked Python allocations, stage-sampled RSS and OS high-water process RSS (`process_peak_rss_mb`). Each trial uses a fresh worker by default. High-water RSS includes interpreter initialization and preloaded records; CPU hardware is shared. Dataset preparation is timed separately.
 - **Storage:** `ciphertext_to_original_ratio` = ciphertext+nonce bytes / original dataset bytes. The separately reported `encrypted_storage_to_original_ratio` also includes approximate protected-index bytes. No claims of wire-protocol cost.
 - **Retrieval:** relevance labels created *before* searching; precision and recall are measured against those labels. Identical query logic should produce identical result quality in all 3 systems. A difference indicates a bug, not an automatic cryptographic improvement.
 - **Privacy:** unrelated sensitive records visible in the investigator's workspace under explicit role assumptions, plus unrelated sensitive *false-positive query hits*. These are **operational exposure proxies**, not differential-privacy guarantees or a quantitative security proof.
 - **Custodian access:** the custodian necessarily handles plaintext to construct the index and perform local OR filtering. The prototype **does not remove that exposure**. The full-encryption baseline must also index plaintext before encryption.
-- **Custody:** SHA-256 fingerprint of canonical serialized evidence; no external chain-of-custody validation, digital signatures, or litigation-ready record handling.
+- **Custody:** canonical-record SHA-256 fingerprints; optional supervisor/investigator signatures, case-bound grants and signed custody receipts. External identity and checkpoint anchoring remain deployment responsibilities.
 
 ## Research interpretation
 
@@ -116,8 +129,8 @@ See `METHODOLOGY.md` and `SECURITY_LIMITATIONS.md` for details.
 ## Plot a benchmark summary
 
 ```bash
-python -m pip install "matplotlib>=3.7"
-python -m ppdf_eval.plot_results --input outputs/study/summary.csv --output outputs/study/comparison.png
+python -m pip install -r requirements.txt
+python -m ppdf_eval.plot_results --input outputs/study/new_baseline/summary.csv --output outputs/study/new_baseline/comparison.png
 ```
 
 The chart displays measured medians, not theoretical predictions. A three-run pilot is included only to verify the evaluation pipeline; **use full repeated measurements on your own documented hardware before publishing**.
@@ -132,4 +145,6 @@ python -m ppdf_eval.demo --system staged_ppdf --size 100
 
 These demos print system metrics, not raw sensitive synthetic messages.
 
-**Package full-study status:** PENDING. Run the `ppdf_eval` 20-repeat command on your target machine to generate that comparison. The supplied standalone exploratory findings are documented separately above.
+Use a fresh output directory for every experiment, then verify it with `python -m ppdf_eval.verify --run-dir PATH`. Package study status and measured results are recorded in `BENCHMARK_PLAN.md`; the supplied standalone exploratory findings retain their separate provenance.
+
+The program creates output directories as needed. The entire `outputs/` folder is excluded from Git; retain raw results, manifests and figures used in the paper in a research archive. See [output retention guidance](OUTPUTS.md).

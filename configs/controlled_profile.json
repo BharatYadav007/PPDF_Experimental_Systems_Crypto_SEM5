@@ -1,0 +1,8 @@
+{
+  "relevance_rate": 0.2,
+  "sensitivity_rate": 0.3,
+  "relevant_keyword_rate": 0.85,
+  "irrelevant_keyword_rate": 0.15,
+  "keyword_count": 3,
+  "payload_words": 20
+}

@@ -9,14 +9,14 @@
 1. Implement a reproducible four-stage prototype with selective encryption and two keyword passes.
 2. Compare identical datasets and search terms in plaintext, full-corpus encryption, and staged-selective-encryption settings.
 3. Measure storage, processing cost, retrieval effectiveness and investigator exposure proxies.
-4. State implementation departures from the conceptual design (HMAC index versus formally analyzed searchable encryption; no integrated HE/K-means).
+4. Describe the selected HMAC search, optional Paillier aggregation and trusted-assisted clustering protocols with their explicit visibility assumptions.
 
 ## Four-stage mapping
 
 1. **Preparation / key generation:** define an investigation scope and a synthetic evidence population; SHA-256 hash record bytes; generate random AES-GCM and HMAC keys. Investigators and supervisors are simulated by software interfaces.
 2. **Preservation / encryption:** preserve original synthetic records. In staged PPDF, a custodian applies a local plaintext OR search and encrypts only matching records with AES-256-GCM. In full-corpus baseline all records are encrypted.
-3. **Extraction / computation:** build a keyed HMAC inverted index, then perform a protected AND search. This is *functional encrypted-document retrieval* but **not** computation on arbitrary encrypted numerical features. Paillier sums are available as an optional standalone demonstration.
-4. **Presentation / decryption:** an approval module authorizes the matched record identifiers and decrypts matched AES-GCM records with authenticated associated data (record ID); compare hits with labeled plaintext ground truth.
+3. **Extraction / computation:** build a keyed HMAC inverted index and perform a protected AND search. Optional Paillier analysis sums selected encrypted amounts and performs trusted-assisted K-means over integer amount/token-count features before record release. An authority handles distance comparison and aggregate decryption; exact plaintext controls verify results.
+4. **Presentation / decryption:** an approval module authorizes matched IDs and decrypts records with authenticated record-ID associated data. Optional signed release binds supervisor grants and investigator requests to a case, dataset, allowed IDs and expiry; signed custody receipts preserve acquisition/release fingerprints. Compare exact hit IDs and metrics with labeled ground truth.
 
 ## Dataset composition
 
@@ -29,16 +29,20 @@ Seeded synthetic records have IDs, content, transaction amounts, case-relevance 
 - Run warm-ups; make 20 measured repetitions per system and dataset size; report median and IQR rather than single fastest timing.
 - No use of real users' emails, private financial records, or criminal evidence.
 - Compare output record ID sets (not only counts), and retain raw timing logs and code version identifiers.
+- Each trial runs in a fresh worker by default. Shuffle system order deterministically within each repetition; save exact dependency versions, source/input/output hashes and trial order.
+- Separate per-corpus timing bootstrap intervals from intervals over independent corpus medians. Multiple seeds are separate corpora, not extra repetitions of one corpus.
+- Use `--input-jsonl` for labeled datasets or `--profile-json` for controlled relevance, sensitivity, keyword-presence, keyword-count and record-length variations; preserve the original six-category generator as the default.
 
 ## Prespecified benchmarking plan and status
 
 **Benchmark plan:** Plaintext vs. full-corpus encryption vs. staged PPDF • 1k / 5k / 10k records • 20 runs per setting.
 
-**Metrics:** execution time, peak RAM, ciphertext ratio, precision/recall, unrelated sensitive records exposed. **Full 20-run results pending.**
+**Metrics:** execution time, process high-water RSS, sampled RSS, ciphertext ratio, precision/recall, selectivity, throughput and unrelated sensitive records exposed. See `BENCHMARK_PLAN.md` for recorded study status and `IMPLEMENTATION.md` for the extended workflow.
 
 - 3 systems × 3 record counts × 20 measured runs = 180 measured conditions/trials; 1 warm-up per setting is the default.
 - Analyze 9 system-by-size conditions; report medians and IQR for elapsed time; use identical seed, queries, environment, and dataset composition.
 - `sampled_peak_rss_mb` is **approximate process resident RAM** sampled after processing stages, not a continuously sampled isolated high-water mark; `peak_python_allocations_mb` is separate.
+- `process_peak_rss_mb` is the OS process high-water mark for a fresh worker, including initialization and its preloaded corpus; `--in-process` has a broader historical scope. `dataset_prepare_ms` is outside processing-stage totals.
 - `ciphertext_to_original_ratio` excludes index storage; report index-inclusive ratio separately.
 - The irrelevant-sensitive exposure metric depends on explicit investigator-visibility assumptions; it is not a cryptographic privacy proof.
 
