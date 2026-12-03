@@ -15,14 +15,23 @@ The original publication proposes a four-stage conceptual framework. This reposi
 ### Research basis
 
 - **Original research paper:** Taiwo Blessing Ogunseyi and Oluwasola Mary Adedayo, *Cryptographic Techniques for Data Privacy in Digital Forensics*, **IEEE Access**, vol. 11, pp. 142392–142410 (2023). [DOI: 10.1109/ACCESS.2023.3343360](https://doi.org/10.1109/ACCESS.2023.3343360).
-- **PDF provided for this project:** [`research/Ogunseyi_Adedayo_2023_IEEE_Access.pdf`](research/Ogunseyi_Adedayo_2023_IEEE_Access.pdf) (unaltered copy; original authors retain attribution and rights; check the paper's CC BY-NC-ND 4.0 terms before redistribution).
-- **Offline presentation file:** [`research/Literature_Comparison_Offline_Draft.pptx`](research/Literature_Comparison_Offline_Draft.pptx). This is a **single-slide literature-comparison draft**, **not** an export of the current 3-slide Canva deck. Use the Canva link for the latest title + comparison + methodology slides.
+- **Reference publication:** [`reference_research/Ogunseyi_Adedayo_2023_IEEE_Access.pdf`](reference_research/Ogunseyi_Adedayo_2023_IEEE_Access.pdf) (unaltered copy; original authors retain attribution and rights; check the paper's CC BY-NC-ND 4.0 terms before redistribution).
+- **Offline presentation:** `Literature_Comparison_Offline_Draft.pptx` was mentioned in earlier documentation but is absent from this checkout. No presentation has been recreated or substituted.
 
 **Presentation outline:** (1) Original title slide, (2) Literature comparison of existing cryptographic approaches and experimental PPDF, and (3) Methodology covering key generation, selective encryption, encrypted retrieval/computation, decryption and the benchmark plan.
 
 **Academic attribution:** The four-stage PPDF concept originates with Ogunseyi and Adedayo (2023). This student project is a separate experimental prototype; it neither replaces nor claims authorship of the published conceptual model.
 
 ---
+
+## Research files and separate experiment tracks
+
+- `reference_research/` preserves the previous `research/` directory, including the reference publication.
+- `research/PPDF_Research_Paper.tex` and `research/PPDF_Research_Paper.pdf` are the supplied manuscript source and compiled paper, preserved unchanged.
+- `benchmarks/ppdf_benchmark.py` is the supplied standalone exploratory benchmark, preserved unchanged; see [its run instructions](benchmarks/README.md).
+- `outputs/ppdf_results.csv` preserves its 180 supplied trials: 3 sizes x 3 modes x 20 repetitions.
+
+The manuscript describes the standalone exploratory script, not the `ppdf_eval` package below. Its corpus, timing boundaries, storage definition, exposure metric, and CSV schema differ. Keep its results separate from `outputs/pilot/`, `outputs/smoke_updated/`, and future `outputs/study/` results. The package's planned full study remains pending; the supplied exploratory measurements do not complete it.
 
 ## Systems implemented
 
@@ -40,7 +49,7 @@ The HMAC-based index is a **functional approximation**, not a proven SSE constru
 
 **Benchmark plan:** Plaintext vs. full-corpus encryption vs. staged PPDF **• 1k / 5k / 10k records • 20 measured runs per setting.**
 
-**Metrics:** execution time, peak RAM, ciphertext/plaintext byte ratio, precision/recall, and number of unrelated sensitive records exposed. **Full 20-run study results are pending.**
+**Metrics:** execution time, peak RAM, ciphertext/plaintext byte ratio, precision/recall, and number of unrelated sensitive records exposed. **Full 20-run `ppdf_eval` study results are pending.** The separate supplied exploratory study has 180 trials but no RAM fields.
 
 This means **9 experimental conditions** (3 systems × 3 dataset sizes) and **180 measured trials** (9 × 20), plus configurable warm-ups. All three systems use the same synthetic records, OR/AND query terms and ground-truth labels. A three-run verification pilot is provided under `outputs/pilot/`, and a separate one-run RAM-metric smoke test under `outputs/smoke_updated/`; **neither is the planned 20-run study**.
 
@@ -107,6 +116,7 @@ See `METHODOLOGY.md` and `SECURITY_LIMITATIONS.md` for details.
 ## Plot a benchmark summary
 
 ```bash
+python -m pip install "matplotlib>=3.7"
 python -m ppdf_eval.plot_results --input outputs/study/summary.csv --output outputs/study/comparison.png
 ```
 
@@ -122,4 +132,4 @@ python -m ppdf_eval.demo --system staged_ppdf --size 100
 
 These demos print system metrics, not raw sensitive synthetic messages.
 
-**Full-study status:** PENDING. Run the 20-repeat command on your target machine to generate the paper-ready comparison; no final 20-run experimental findings are claimed in this repository.
+**Package full-study status:** PENDING. Run the `ppdf_eval` 20-repeat command on your target machine to generate that comparison. The supplied standalone exploratory findings are documented separately above.

@@ -1,5 +1,7 @@
 # Research methodology / paper-ready implementation outline
 
+**Implementation scope:** This document describes `ppdf_eval`. The supplied manuscript in `research/` describes the separate standalone script in `benchmarks/ppdf_benchmark.py` and its `outputs/ppdf_results.csv`. Its synthetic data, timing and exposure/storage definitions differ. Keep these measurements separate.
+
 **Study origin:** T. B. Ogunseyi and O. M. Adedayo, "Cryptographic Techniques for Data Privacy in Digital Forensics," *IEEE Access* 11 (2023), pp. 142392–142410, DOI 10.1109/ACCESS.2023.3343360. Specifically see Figure 3, Section IV (stages), Section V (principle evaluation), and Section VI (implementation proposed as future work).
 
 ## Objectives

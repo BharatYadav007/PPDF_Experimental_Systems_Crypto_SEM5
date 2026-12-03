@@ -1,0 +1,143 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,booktabs,array,graphicx}
+\usepackage[hidelinks]{hyperref}
+\title{Experimental Evaluation of Privacy-Preserving Digital Forensics: Performance, Evidence Retrieval, and Data Exposure}
+\author{\IEEEauthorblockN{Chinmay Agrawal, Bharat Yadav, Soumya Ranjan Sahoo}\IEEEauthorblockA{Department of Computer Science and Engineering\\NIIT University, Neemrana, Rajasthan, India\\Supervised by Dr. Zeesha Mishra}}
+\begin{document}
+\maketitle
+\begin{abstract}
+Digital forensic examinations may expose sensitive records unrelated to an investigation. The four-stage privacy-preserving digital forensics (PPDF) model of Ogunseyi and Adedayo proposes staged keyword selection, encryption, encrypted computation and authorized disclosure, but leaves empirical implementation as future work. This study evaluates a limited local surrogate of that workflow using authenticated encryption and a keyed exact-match index. A deterministic synthetic corpus of 1,000, 5,000 and 10,000 text records is used to compare plaintext processing, full-corpus encryption and staged encryption. Across 20 measured repetitions per condition, staged processing at 10,000 records reduced median end-to-end latency from 23.634 to 16.979 ms and retained 50.6\% of the full-encryption representation bytes. All three methods returned the same 696 records, including all 508 labeled relevant records, and disclosed 56 unrelated sensitive records under the chosen release policy. These results establish a workload-specific benefit of early candidate reduction, rather than a validation of fully homomorphic computation or a demonstration of stronger disclosure privacy. The prototype, raw timing data and explicit limitations provide a reproducible starting point for a more complete PPDF evaluation.
+\end{abstract}
+\begin{IEEEkeywords}
+digital forensics, privacy-preserving digital forensics, searchable encryption, authenticated encryption, evidence retrieval, benchmarking
+\end{IEEEkeywords}
+\section{Introduction}
+Digital evidence may contain communications, financial information, personal records and data about individuals not implicated in an investigation. A forensic workflow must preserve evidence integrity and support both inculpatory and exculpatory inquiry while limiting unnecessary access. Comprehensive acquisition and selective examination are distinct operations: retaining an evidence image does not imply that every record should be revealed to an investigator.
+
+Ogunseyi and Adedayo \cite{ogunseyi} review five cryptographic approaches and propose a four-stage PPDF model. Their first keyword selection identifies broadly related information; a subsequent search narrows the selection, followed by computation and controlled decryption. Their evaluation is conceptual, with implementation and empirical evaluation identified as future work. This motivates a practical question: how much processing and representation overhead can be avoided by filtering before encrypting, and what effect does filtering have on retrieval and disclosure?
+
+The project plan presented on 10 September 2026 specifies plaintext, full-corpus encryption and staged PPDF baselines; synthetic records; three corpus sizes; and repeated measurements. The present study implements the common retrieval and release portion of that plan. It deliberately uses AES-GCM and a keyed index rather than claiming to implement the source paper's homomorphic algorithms. The contributions are (i) a clearly specified staged retrieval surrogate, (ii) controlled experimental comparisons with raw measurements, and (iii) a distinction between selection efficiency, confidentiality and actual privacy leakage.
+\section{Related Work and Research Gap}
+The source study considers homomorphic encryption (HE), commutative encryption, secret sharing, searchable encryption and identity-based encryption (IBE) \cite{ogunseyi}. HE supports arithmetic on ciphertexts, whereas searchable encryption enables restricted retrieval operations. Commutative encryption allows certain encryption operations to be applied in either order. Threshold secret sharing distributes reconstruction authority, while IBE associates public encryption identities with keys derived by a key authority. These techniques address different trust and computation requirements and are not interchangeable.
+
+Privacy levels and proportional access are discussed by Halboob et al. \cite{halboob} and Horsman \cite{horsman}. Armknecht and Dewald \cite{armknecht} investigate privacy-preserving email retrieval. NIST guidance \cite{nist} provides a broader foundation for collection, examination, analysis and reporting. These works are selected background references from the source article, not an exhaustive systematic review.
+
+\begin{table}[t]
+\caption{Technique roles and practical constraints (qualitative synthesis of \cite{ogunseyi}).}\label{tab:tech}
+\centering\footnotesize
+\begin{tabular}{@{}p{.25\columnwidth}p{.30\columnwidth}p{.30\columnwidth}@{}}
+\toprule Technique & Potential role & Constraint\\\midrule
+HE & Encrypted arithmetic & Computation and encoding costs\\
+Searchable encryption & Restricted retrieval & Search/access leakage\\
+Commutative encryption & Joint processing & Protocol and trust design\\
+Secret sharing & Split authority & Share management\\
+IBE & Identity-oriented access & Key authority and escrow\\
+\bottomrule\end{tabular}\end{table}
+
+The source paper considers trusted parties, multiple investigators and multi-keyword search. The present evaluation covers only local multi-keyword retrieval. It neither tests distributed trust nor multi-investigator access. This distinction matters because symmetric encryption alone does not enable general ciphertext computation.
+\section{Research Questions and Scope}
+\textbf{RQ1:} Does staged encryption reduce processing latency relative to full-corpus encryption? \textbf{RQ2:} Does staged selection reduce the retained encrypted representation? \textbf{RQ3:} Does it change precision, recall or unrelated sensitive record disclosure under identical search and release rules?
+
+We expect early filtering to reduce encryption work when the OR match fraction is small. We do not expect any difference in final retrieval between the two encrypted approaches when they use the same keywords in both stages. These are analytical expectations, not preregistered hypotheses. The implementation is exploratory and uses a single synthetic workload per size.
+\section{Methodology}
+\subsection{Data and relevance labels}
+Let $D=\{d_1,\ldots,d_N\}$ be a synthetic corpus. Each record contains a unique numeric identifier, a constant token and optional tokens \texttt{invoice}, \texttt{transfer} and \texttt{private}. A Bernoulli draw with probability 0.05 assigns relevance; an independent Bernoulli draw with probability 0.30 assigns sensitivity. All relevant records contain both query tokens. For non-relevant records, the two tokens occur independently with probabilities 0.20 and 0.10. The sensitivity token is present when the sensitivity label is true. A Python pseudorandom generator is seeded with $20260910+N$. Labels are used for evaluation, not retrieval.
+
+This construction intentionally produces false positives but no relevant records missing the query terms. Consequently, perfect recall is a property of this synthetic workload and must not be generalized to real evidence. Records contain no actual personal data.
+\subsection{Four-stage workflow}
+The source model is adapted as shown in Fig.~\ref{fig:workflow}. The prototype's scope is a trusted local ingestion and release process; the searchable representation could be separated in a future implementation. Evidence acquisition and immutable custody are design requirements rather than implemented features of this benchmark.
+\begin{figure}[t]
+\centering\small
+\setlength{\fboxsep}{5pt}
+\fbox{\parbox{.86\columnwidth}{\centering\textbf{1. Preparation}\\Define query; generate independent keys}}\\[-1pt]$\downarrow$\\[-1pt]
+\fbox{\parbox{.86\columnwidth}{\centering\textbf{2. Preservation surrogate}\\Plaintext OR filter; AES-GCM and keyed tags}}\\[-1pt]$\downarrow$\\[-1pt]
+\fbox{\parbox{.86\columnwidth}{\centering\textbf{3. Extraction}\\AND match on keyed tags; count selected IDs}}\\[-1pt]$\downarrow$\\[-1pt]
+\fbox{\parbox{.86\columnwidth}{\centering\textbf{4. Presentation}\\Decrypt selected records; compare with ground truth}}
+\caption{Implemented staged retrieval surrogate, adapted from the four conceptual phases in \cite{ogunseyi}.}\label{fig:workflow}
+\end{figure}
+
+For a keyword $w$, let $S_w=\{i:w\in T(d_i)\}$ where $T$ is exact whitespace tokenization. For nonempty query $Q=\{\texttt{invoice},\texttt{transfer}\}$ define
+\begin{equation} A=\bigcup_{w\in Q}S_w,\qquad B=\bigcap_{w\in Q}S_w.\end{equation}
+The staged method encrypts records in $A$ and retains a keyed tag for each present query token. The full baseline encrypts all $D$. Because $B\subseteq A$, both paths recover the same result when tags are correct and queries remain fixed.
+
+For each retained record $d_i$, independently generated 256-bit keys $K_E,K_I$ protect the payload and index, respectively. A fresh random 96-bit nonce $v_i$ is used for AES-GCM, with the eight-byte record identifier as associated data:
+\begin{equation} C_i=v_i\Vert\operatorname{GCM}_{K_E}(v_i,d_i,i).\end{equation}
+The tag of a query token is
+\begin{equation} h_w=\operatorname{HMAC\!\!-\!SHA256}_{K_I}(w).\end{equation}
+Only tags for the two predeclared query terms are indexed. The extraction stage checks for the presence of both tags without decrypting the payload. This is a rudimentary keyed exact-match index, not a general-purpose searchable encryption scheme with a formal leakage proof. The source model's encrypted K-means and arithmetic on encrypted features are not implemented. The count is computed from match identifiers, not through HE.
+\subsection{Baselines and measurement protocol}
+Plaintext processing tokenizes every record and applies the AND query; full encryption encrypts every record before querying its tags; staged encryption first filters with OR and then encrypts candidates. Both encrypted modes use identical cryptographic primitives and release selected records only. The plaintext baseline also incurs key setup in the supplied script, a minor conservative overhead; it does not use the keys for retrieval.
+
+The three corpus sizes are 1,000, 5,000 and 10,000. After one warm-up for each method at each size, 20 repetitions are measured, with randomized method order within each repetition. Python's monotonic performance counter records preparation, representation construction, query and release phases. Corpus generation and post-run metric calculation are excluded from timing. The environment is Linux 6.18.64, x86-64, AMD EPYC 9V74, Python 3.13.5 and cryptography 46.0.4, in a shared virtualized environment without CPU isolation. No disk I/O is included. The results are from an exploratory benchmark executed for this manuscript on 3 December 2026, not historical team measurements.
+\subsection{Evaluation metrics}
+Let $G$ be ground-truth relevant identifiers and $R$ released identifiers. We calculate
+\begin{equation} P=\frac{|R\cap G|}{|R|},\quad \mathcal{R}=\frac{|R\cap G|}{|G|}.\end{equation}
+For sensitive labels $s_i\in\{0,1\}$, unrelated sensitive release is
+\begin{equation} E=\sum_{i\in R\setminus G}s_i.\end{equation}
+This is an output exposure proxy only. It excludes ingestion access, metadata, query patterns and non-sensitive irrelevant records. Representation size is the sum of ciphertext bytes (including nonce and authentication tag) and 32 bytes per indexed token. The denominator is the sum of original corpus record byte lengths. Python container overhead, identifiers and serialized index overhead are excluded; this is not peak RAM or actual disk usage. Latency is summarized by median and interquartile range (IQR). Peak RAM, varied keyword counts and varied match rates from the original project plan remain untested.
+\section{Experimental Results}
+\begin{table*}[t]
+\caption{Measured latency in milliseconds (20 repetitions per row); phases and total are independent medians.}\label{tab:timing}
+\centering\small
+\begin{tabular}{rlrrrrrr}
+\toprule Records & Method & Preparation & Preservation & Query & Release & Total median & Total IQR\\\midrule
+1,000 & Plaintext & .012 & .205 & .173 & .000 & .394 & .037\\
+& Full & .011 & 1.925 & .170 & .042 & 2.161 & .370\\
+& Staged & .010 & 1.405 & .060 & .042 & 1.523 & .140\\
+5,000 & Plaintext & .028 & 1.588 & .938 & .000 & 2.597 & .385\\
+& Full & .024 & 10.659 & .911 & .266 & 11.949 & .616\\
+& Staged & .027 & 7.937 & .332 & .257 & 8.565 & .802\\
+10,000 & Plaintext & .042 & 3.504 & 2.029 & .000 & 5.722 & .549\\
+& Full & .042 & 21.090 & 1.940 & .577 & 23.634 & 1.832\\
+& Staged & .047 & 15.715 & .686 & .528 & 16.979 & 1.693\\\bottomrule
+\end{tabular}\end{table*}
+\begin{table}[t]
+\caption{Candidate and retained representation comparison. Byte ratios are relative to plaintext corpus bytes.}\label{tab:storage}
+\centering\footnotesize
+\begin{tabular}{rrrrr}
+\toprule $N$ & Staged $|A|$ & $|A|/N$ & Full ratio & Staged ratio\\\midrule
+1,000 & 305 & 30.5\% & 3.586 & 1.756\\
+5,000 & 1,597 & 31.9\% & 3.463 & 1.757\\
+10,000 & 3,198 & 32.0\% & 3.437 & 1.741\\\bottomrule
+\end{tabular}\end{table}
+\begin{table}[t]
+\caption{Identical retrieval outcomes across all three methods.}\label{tab:retrieval}
+\centering\footnotesize
+\begin{tabular}{rrrrrr}
+\toprule $N$ & Hits & True pos. & Precision & Recall & $E$\\\midrule
+1,000 & 56 & 37 & 66.1\% & 100\% & 6\\
+5,000 & 352 & 255 & 72.4\% & 100\% & 24\\
+10,000 & 696 & 508 & 73.0\% & 100\% & 56\\\bottomrule
+\end{tabular}\end{table}
+\subsection{Latency and representation overhead}
+Table~\ref{tab:timing} reports phase-level and end-to-end results. Compared with full encryption, staged encryption reduces median total latency by approximately 29.5\%, 28.3\% and 28.2\% at the three sizes, respectively. Staged encryption still costs more than plaintext processing: at 10,000 records its median latency is roughly 2.97 times the plaintext baseline. The preservation phase dominates the encrypted approaches. These findings are descriptive and do not establish statistical significance or general performance across hardware and corpora.
+
+Table~\ref{tab:storage} shows that roughly 30--32\% of the original records pass the OR filter. At 10,000 records the stored encrypted representation is approximately 49.4\% smaller than the full encrypted representation. The ratio remains above the plaintext corpus size because the surviving records carry nonce, authentication-tag and keyed-index overhead. For larger record payloads, the proportional fixed cryptographic overhead may be smaller; for a high OR match fraction, the benefit of filtering may diminish. In particular, with $|A|\approx N$, staged encryption performs nearly the same encryption workload and adds an extra OR check.
+\subsection{Retrieval and exposure}
+Table~\ref{tab:retrieval} confirms that all methods return the same identifiers for a given corpus. The synthetic construction ensures all relevant records satisfy both terms, giving 100\% recall. Precision varies from 66.1\% to 73.0\%. For 10,000 records there are 188 false positives, of which 56 are sensitive. Staging therefore does not improve the release exposure proxy relative to an identical AND release policy. It does reduce the number of records entering the encrypted working set, a distinct property from reducing human disclosure.
+\section{Security and Forensic Interpretation}
+\subsection{Trust and leakage}
+The trusted ingestion component sees all plaintext records, including those excluded by the OR filter. This is a central limitation of the local surrogate. An observer of the index can learn record counts, tag equality, co-occurrence, query/access patterns and potentially correlate tokens with auxiliary knowledge. An authorized decryptor possessing the payload key can decrypt any accessible ciphertext; the script does not enforce release through an independent authority. Key compromise, malicious ingestion and active omission attacks are outside the evaluated threat model. AES-GCM authenticates individual payloads and their associated identifiers; it does not prove completeness of a returned set or the provenance of the original evidence.
+
+A practical deployment should separate the ingestion operator, query processor, key custodian and reviewer. Independent, case-bound authorization should govern query expansion and release. A read-only evidence image should remain available to authorized examiners with cryptographic hashes, signed acquisition manifests and append-only custody records. Such controls are proposed design requirements, not experimentally verified properties here. The candidate index must be regenerated or expanded under authorization if new keywords are needed. Otherwise, filtering can exclude exculpatory information that does not match initial terms.
+\subsection{Complexity and fairness}
+Let $L$ denote total token count, $M=|A|$, $b_i$ record length and $q=|Q|$. For fixed query vocabulary, full encryption requires an $O(L)$ scan plus encryption work proportional to $\sum_{i\in D}b_i$ and index work bounded by $O(Nq)$. Staged encryption also scans the entire corpus, but encryption and index work are restricted to $M$ candidates. Query checks are $O(Nq)$ for the full representation and $O(Mq)$ for the staged representation. Both decrypt only $|B|$ records. These are abstract bounds, not an implementation-independent performance model. For the present script, all methods include common key preparation and use the same fixed query.
+
+The encrypted comparison is matched at the primitive level, but the plaintext baseline is not designed to provide confidentiality. The speed comparison therefore describes a cost trade-off rather than an assertion that plaintext and encrypted processing offer equivalent security.
+\section{Limitations and Future Work}
+This experiment uses short synthetic records, a fixed two-token query, one deterministic corpus per size, in-memory execution and a single runtime environment. The assigned relevance labels make recall optimistic; false positives are generated by token co-occurrence rather than semantic ambiguity. There is no test of multimedia, deleted files, multilingual tokens, forensic disk images or real email collections. Memory usage, throughput under concurrent access, key rotation, independent authorization and evidentiary provenance remain unmeasured. The benchmark does not implement the original lattice-based key generation, homomorphic analysis or encrypted K-means algorithms.
+
+Future evaluation should vary relevance prevalence, sensitivity, record length, keyword count, OR selectivity and the probability of relevant records missing keywords. A factorial design with multiple independent corpus seeds and confidence intervals would better characterize uncertainty. Peak RAM should be measured in isolated worker processes; serialized storage and acquisition costs should be reported separately. A full PPDF implementation should benchmark an established HE library on bounded integer count features before attempting clustering. Encrypted comparisons, division, fixed-point representation, multiplicative depth and clustering agreement with plaintext must be specified and measured rather than assumed. A further study should test authorized multi-investigator access, verifiable retrieval and audit controls. These extensions would address the remaining research objectives from the presentation.
+\section{Conclusion}
+A local staged privacy-preserving retrieval surrogate was implemented and evaluated against plaintext and full-corpus encryption. At 10,000 synthetic records, the staged method reduced median total latency by approximately 28\% and retained roughly half the encrypted representation bytes of the full-encryption baseline. Retrieval and unrelated sensitive release remained identical across methods. Thus the evidence supports the efficiency of candidate reduction under the tested conditions, not a claim of improved disclosure privacy or full homomorphic PPDF validation. More realistic datasets, explicit leakage analysis, custody controls and encrypted numerical computation are required before drawing operational forensic conclusions.
+\section*{Reproducibility and provenance}
+The accompanying \texttt{ppdf\_benchmark.py} and \texttt{ppdf\_results.csv} contain the executable experiment and all 180 measured runs. Run \texttt{python ppdf\_benchmark.py} with Python and the cryptography package installed; redirect standard output to a CSV file. Timings will vary across runs and environments. This manuscript is a draft for author verification. Names, affiliation, supervision and the original experimental plan are taken from the team's Canva presentation; the numerical results are newly generated by the accompanying exploratory script. Other project chat transcripts were not accessible during manuscript preparation. No claim is made that the team previously performed these experiments.
+\begin{thebibliography}{00}
+\bibitem{ogunseyi} T. B. Ogunseyi and O. M. Adedayo, ``Cryptographic techniques for data privacy in digital forensics,'' \emph{IEEE Access}, vol. 11, pp. 142392--142410, 2023, doi: \href{https://doi.org/10.1109/ACCESS.2023.3343360}{10.1109/ACCESS.2023.3343360}.
+\bibitem{halboob} W. Halboob, R. Mahmod, N. I. Udzir, and M. T. Abdullah, ``Privacy levels for computer forensics: Toward a more efficient privacy-preserving investigation,'' \emph{Procedia Computer Science}, vol. 56, pp. 370--375, 2015.
+\bibitem{horsman} G. Horsman, ``Defining principles for preserving privacy in digital forensic examinations,'' \emph{Forensic Science International: Digital Investigation}, vol. 40, Art. no. 301350, 2022.
+\bibitem{armknecht} F. Armknecht and A. Dewald, ``Privacy-preserving email forensics,'' \emph{Digital Investigation}, vol. 14, pp. S127--S136, 2015.
+\bibitem{nist} K. Kent, S. Chevalier, T. Grance, and H. Dang, \emph{Guide to Integrating Forensic Techniques into Incident Response}, NIST SP 800-86, 2006.
+\end{thebibliography}
+\end{document}

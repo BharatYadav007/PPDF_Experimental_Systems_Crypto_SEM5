@@ -1,5 +1,7 @@
 # Planned comparative evaluation — 20-run study pending
 
+This plan applies to `ppdf_eval`. The supplied `benchmarks/ppdf_benchmark.py` and `outputs/ppdf_results.csv` form a separate, completed 180-trial exploratory dataset with different corpus and metric definitions and no RAM measurements. They do not fill the pending table below.
+
 ## Protocol specified for the research paper
 
 **Benchmark plan: Plaintext vs. full-corpus encryption vs. staged PPDF • 1k / 5k / 10k records • 20 runs per setting.**
